@@ -171,3 +171,9 @@ Manager 先验证路径和 AppID、保存配置，再准备稳定 Runner。保�
 默认的下载来源为**自动**，优先连接 GitHub。连接失败时，也可以展开**下载来源**，选择 GitHub 或 CNB。只有该版本及更新信息已同步到 CNB 时，CNB 才可作为备用来源；早期版本可能尚不可用。连接或验证失败会保留当前安装。不支持应用内更新的构建会明确提示，并提供官方发布页入口。已有的 `v0.2.4-preview.1` 尚未包含此更新界面。
 
 实现边界见[配置保存服务](https://github.com/YangYuS8/SteamWrapper/blob/main/apps/manager-winui/SteamWrapper.Application/Profiles/ProfileStore.cs)和 [Runner 配置模型](https://github.com/YangYuS8/SteamWrapper/blob/main/crates/core/src/profile.rs)。
+
+## 汉化入口与本地统计
+
+在开发预览版中，选好游戏或汉化目录后点击「识别汉化入口」，核对路径和得分后确认。在「识别规则与目录」中可以添加额外本地目录，调整匹配权重、排除模式、忽略目录或手动指定 Locale Emulator 的路径。保存档案后可用「测试已保存的档案」直接通过 Runner 启动。需要 Steam 统计时请从 Steam 启动。
+
+打开「游玩记录」，选择游戏及年份或月份。点击日期可查看当天会话，日历上方显示正在游玩的游戏和观测到的 PID。点击「最小化到托盘」后可通过通知区图标打开主窗口、游玩记录及日志目录。会话默认保存在 SteamWrapper 数据目录下的 `sessions`。如需保存到移动盘，请在启动 Steam 和管理器的环境中把 `STEAMWRAPPER_HISTORY_DIR` 设为相同的绝对路径。

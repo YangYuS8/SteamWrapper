@@ -266,4 +266,40 @@
   <data name="SteamIntegrationRestoredState" xml:space="preserve"><value>{0} 当前的启动选项与已恢复的原设置一致。</value></data>
   <data name="SteamIntegrationReadyState" xml:space="preserve"><value>应用前可核对 {0} 的 Steam 设置。</value></data>
   <data name="SteamOpenFailed" xml:space="preserve"><value>无法打开 Steam。请正常打开 Steam 客户端并检查此游戏的属性。</value></data>
+  <data name="PlayToolError" xml:space="preserve"><value>{0}</value></data>
+  <data name="PlayHistory" xml:space="preserve"><value>游玩记录</value></data>
+  <data name="ScanRules" xml:space="preserve"><value>识别规则与目录</value></data>
+  <data name="HideToTray" xml:space="preserve"><value>最小化到托盘</value></data>
+  <data name="TestGame" xml:space="preserve"><value>测试已保存的档案</value></data>
+  <data name="DetectEntries" xml:space="preserve"><value>识别汉化入口</value></data>
+  <data name="UseEntry" xml:space="preserve"><value>使用选中入口</value></data>
+  <data name="NoRuleMatch" xml:space="preserve"><value>普通可执行程序</value></data>
+  <data name="UseLE" xml:space="preserve"><value>通过 Locale Emulator 启动</value></data>
+  <data name="EntryHint" xml:space="preserve"><value>请核对程序路径和命中规则，再选择入口。候选项按得分由高到低排列。</value></data>
+  <data name="NoEntries" xml:space="preserve"><value>未找到候选程序。请选择游戏目录或调整识别规则。</value></data>
+  <data name="RuleWeights" xml:space="preserve"><value>得分与文件名模式（每行一组）</value></data>
+  <data name="RuleExcludes" xml:space="preserve"><value>排除文件名模式（每行一项）</value></data>
+  <data name="RuleIgnore" xml:space="preserve"><value>忽略目录（每行一个模式）</value></data>
+  <data name="RuleFolders" xml:space="preserve"><value>额外游戏目录（每行一个完整路径）</value></data>
+  <data name="RuleEmulator" xml:space="preserve"><value>LEProc.exe 路径（留空自动探测）</value></data>
+  <data name="SaveOnlyRules" xml:space="preserve"><value>保存规则</value></data>
+  <data name="TestSaved" xml:space="preserve"><value>请先保存当前档案，再测试启动。</value></data>
+  <data name="TestStarted" xml:space="preserve"><value>已启动 Runner，可在游玩记录中查看状态。</value></data>
+  <data name="PlayDuration" xml:space="preserve"><value>{0} 小时 {1} 分</value></data>
+  <data name="GameFilter" xml:space="preserve"><value>筛选游戏</value></data>
+  <data name="Calendar" xml:space="preserve"><value>日历视图</value></data>
+  <data name="AllGames" xml:space="preserve"><value>全部游戏</value></data>
+  <data name="YearView" xml:space="preserve"><value>年视图</value></data>
+  <data name="MonthView" xml:space="preserve"><value>月视图</value></data>
+  <data name="Earlier" xml:space="preserve"><value>上一周期</value></data>
+  <data name="Later" xml:space="preserve"><value>下一周期</value></data>
+  <data name="Minutes" xml:space="preserve"><value>分钟</value></data>
+  <data name="NoActiveGame" xml:space="preserve"><value>当前没有游戏运行</value></data>
+  <data name="PlayingNow" xml:space="preserve"><value>正在游玩</value></data>
+  <data name="PlaySummary" xml:space="preserve"><value>{0}   ·   {1} 次会话   ·   活跃 {2} 天   ·   最长连续 {3} 天</value></data>
+  <data name="Sessions" xml:space="preserve"><value>会话明细</value></data>
+  <data name="NoSessions" xml:space="preserve"><value>这个时段还没有游玩记录。</value></data>
+  <data name="OpenManager" xml:space="preserve"><value>打开管理器</value></data>
+  <data name="OpenLogs" xml:space="preserve"><value>打开日志目录</value></data>
+  <data name="TrayExit" xml:space="preserve"><value>退出</value></data>
 </root>

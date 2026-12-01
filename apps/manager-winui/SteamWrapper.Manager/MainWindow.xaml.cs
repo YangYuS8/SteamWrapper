@@ -40,7 +40,7 @@ public sealed partial class MainWindow : Window
         ApplyLanguage();
         store = new ProfileStore(paths.ProfilesPath);
         runner = new RunnerInstaller(paths, Path.Combine(AppContext.BaseDirectory, "Runner"));
-        Closed += (_, _) => CloseUpdates();
+        Closed += (_, _) => { tray?.Dispose(); historyWindow?.Close(); CloseUpdates(); };
         AppWindow.Closing += async (_, e) =>
         {
             RefreshDirtyState();

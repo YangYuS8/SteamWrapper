@@ -14,7 +14,24 @@ const PROCESS_NAME_DISCOVERY_TIMEOUT: Duration = Duration::from_secs(30);
 const PROCESS_NAME_EXIT_GRACE: Duration = Duration::from_millis(500);
 const PROCESS_NAME_MAX_WAIT: Duration = Duration::from_secs(24 * 60 * 60);
 
+type Observer<'a> = Option<&'a std::sync::mpsc::Sender<crate::history::Event>>;
+fn enter(events: Observer, pid: u32) {
+    if let Some(tx) = events {
+        let _ = tx.send(crate::history::Event::Enter(pid));
+    }
+}
+fn leave(events: Observer, pid: u32) {
+    if let Some(tx) = events {
+        let _ = tx.send(crate::history::Event::Leave(pid));
+    }
+}
+
+#[cfg(test)]
 pub fn launch_profile(profile: &Profile) -> anyhow::Result<u8> {
+    launch_observed(profile, None)
+}
+
+pub fn launch_observed(profile: &Profile, events: Observer) -> anyhow::Result<u8> {
     let target = profile.resolve_target();
     let working_dir = profile.resolve_working_dir();
 
@@ -36,22 +53,26 @@ pub fn launch_profile(profile: &Profile) -> anyhow::Result<u8> {
 
     let status = match profile.wait_mode {
         WaitMode::None => {
-            command
+            let child = command
                 .spawn()
                 .with_context(|| format!("failed to start target {}", target.display()))?;
+            enter(events, child.id());
             return Ok(0);
         }
         WaitMode::Root => {
             let mut child = command
                 .spawn()
                 .with_context(|| format!("failed to start target {}", target.display()))?;
+            enter(events, child.id());
             child
                 .wait()
                 .context("failed while waiting for target process")?
         }
-        WaitMode::Job => launch_job(command)?,
-        WaitMode::ProcessGroup => launch_process_group(command)?,
-        WaitMode::ProcessName => launch_process_name(command, profile.process_name.as_deref())?,
+        WaitMode::Job => launch_job(command, events)?,
+        WaitMode::ProcessGroup => launch_process_group(command, events)?,
+        WaitMode::ProcessName => {
+            launch_process_name(command, profile.process_name.as_deref(), events)?
+        }
     };
 
     Ok(normalize_exit_code(status.code()))
@@ -60,6 +81,7 @@ pub fn launch_profile(profile: &Profile) -> anyhow::Result<u8> {
 fn launch_process_name(
     mut command: Command,
     process_name: Option<&str>,
+    events: Observer,
 ) -> anyhow::Result<ExitStatus> {
     let process_name = process_name
         .map(str::trim)
@@ -74,16 +96,32 @@ fn launch_process_name(
         .context("failed to start process-name launcher")?;
     // A target may finish before its launcher exits (or be the launcher
     // itself). Observe it while the launcher is alive, not only afterwards.
+    enter(events, child.id());
+    let mut tracking = HashSet::new();
+    let mut sample = |system: &System| {
+        let current: HashSet<_> = matching_processes(system, process_name)
+            .difference(&baseline)
+            .copied()
+            .collect();
+        for p in current.difference(&tracking) {
+            enter(events, p.pid.as_u32());
+        }
+        for p in tracking.difference(&current) {
+            leave(events, p.pid.as_u32());
+        }
+        let any = !current.is_empty();
+        tracking = current;
+        any
+    };
     let mut observed_named_process = false;
     let launcher_status = loop {
         system.refresh_processes(ProcessesToUpdate::All, true);
-        observed_named_process |= matching_processes(&system, process_name)
-            .iter()
-            .any(|identity| !baseline.contains(identity));
+        observed_named_process |= sample(&system);
         if let Some(status) = child
             .try_wait()
             .context("failed while waiting for process-name launcher")?
         {
+            leave(events, child.id());
             break status;
         }
         thread::sleep(PROCESS_NAME_POLL_INTERVAL);
@@ -93,10 +131,7 @@ fn launch_process_name(
         let discovery_started = Instant::now();
         loop {
             system.refresh_processes(ProcessesToUpdate::All, true);
-            if matching_processes(&system, process_name)
-                .iter()
-                .any(|identity| !baseline.contains(identity))
-            {
+            if sample(&system) {
                 break;
             }
             if discovery_started.elapsed() >= PROCESS_NAME_DISCOVERY_TIMEOUT {
@@ -113,9 +148,7 @@ fn launch_process_name(
     let mut empty_since = None;
     loop {
         system.refresh_processes(ProcessesToUpdate::All, true);
-        let has_matching_process = matching_processes(&system, process_name)
-            .iter()
-            .any(|identity| !baseline.contains(identity));
+        let has_matching_process = sample(&system);
         if has_matching_process {
             empty_since = None;
         } else {
@@ -161,22 +194,31 @@ fn prepare_command(command: &mut Command) {
 }
 
 #[cfg(target_os = "windows")]
-fn launch_job(command: Command) -> anyhow::Result<std::process::ExitStatus> {
-    windows::launch_job(command)
+pub(crate) fn launch_job(
+    command: Command,
+    events: Observer,
+) -> anyhow::Result<std::process::ExitStatus> {
+    windows::launch_job(command, events)
 }
 
 #[cfg(not(target_os = "windows"))]
-fn launch_job(_command: Command) -> anyhow::Result<std::process::ExitStatus> {
+fn launch_job(_command: Command, _events: Observer) -> anyhow::Result<std::process::ExitStatus> {
     bail!("job wait mode is only supported on Windows")
 }
 
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
-fn launch_process_group(command: Command) -> anyhow::Result<std::process::ExitStatus> {
-    unix::launch_process_group(command)
+pub(crate) fn launch_process_group(
+    command: Command,
+    events: Observer,
+) -> anyhow::Result<std::process::ExitStatus> {
+    unix::launch_process_group(command, events)
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
-fn launch_process_group(_command: Command) -> anyhow::Result<std::process::ExitStatus> {
+fn launch_process_group(
+    _command: Command,
+    _events: Observer,
+) -> anyhow::Result<std::process::ExitStatus> {
     bail!("process_group wait mode is only supported on Unix-like systems")
 }
 
@@ -258,14 +300,26 @@ mod tests {
         assert_eq!(fs::read_to_string(marker).unwrap(), "done");
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_named_target_fixture() {
+        if let Ok(duration) = std::env::var("SW_NAMED_FIXTURE_MS") {
+            thread::sleep(Duration::from_millis(duration.parse().unwrap()));
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn named_linux_fixture(root: &TempDir, name: &str) -> PathBuf {
+        let path = root.path().join(name);
+        fs::copy(std::env::current_exe().unwrap(), &path).expect("copy named fixture binary");
+        path
+    }
+
     #[test]
     #[cfg(target_os = "linux")]
     fn process_name_waits_for_a_new_named_process_after_launcher_exits() {
-        use std::os::unix::fs::symlink;
-
         let root = TempDir::new("process-name");
-        let named_process = root.path().join("sw-game-test");
-        symlink("/bin/sleep", &named_process).expect("create named process fixture");
+        let named_process = named_linux_fixture(&root, "sw-game-test");
         let profile = Profile {
             name: "process name fixture".to_string(),
             app_id: Some("process-name-fixture".to_string()),
@@ -275,7 +329,7 @@ mod tests {
             working_dir: Some(PathBuf::from(".")),
             args: vec![
                 "-c".to_string(),
-                "\"$1\" 0.4 & exit 7".to_string(),
+                "SW_NAMED_FIXTURE_MS=400 \"$1\" --exact platform::tests::linux_named_target_fixture & exit 7".to_string(),
                 "steamwrapper-process-name-test".to_string(),
                 named_process.to_string_lossy().to_string(),
             ],
@@ -296,13 +350,11 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn process_name_ignores_matching_processes_that_existed_before_launch() {
-        use std::os::unix::fs::symlink;
-
         let root = TempDir::new("process-name-baseline");
-        let named_process = root.path().join("sw-game-base");
-        symlink("/bin/sleep", &named_process).expect("create baseline process fixture");
+        let named_process = named_linux_fixture(&root, "sw-game-base");
         let mut existing = Command::new(&named_process)
-            .arg("2")
+            .env("SW_NAMED_FIXTURE_MS", "2000")
+            .args(["--exact", "platform::tests::linux_named_target_fixture"])
             .spawn()
             .expect("start baseline process");
         let profile = Profile {
@@ -314,7 +366,7 @@ mod tests {
             working_dir: Some(PathBuf::from(".")),
             args: vec![
                 "-c".to_string(),
-                "\"$1\" 0.4 & exit 7".to_string(),
+                "SW_NAMED_FIXTURE_MS=400 \"$1\" --exact platform::tests::linux_named_target_fixture & exit 7".to_string(),
                 "steamwrapper-process-name-baseline-test".to_string(),
                 named_process.to_string_lossy().to_string(),
             ],
@@ -338,11 +390,8 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn process_name_waits_across_named_process_replacement() {
-        use std::os::unix::fs::symlink;
-
         let root = TempDir::new("process-name-replacement");
-        let named_process = root.path().join("sw-game-repl");
-        symlink("/bin/sleep", &named_process).expect("create replacement process fixture");
+        let named_process = named_linux_fixture(&root, "sw-game-repl");
         let profile = Profile {
             name: "process replacement fixture".to_string(),
             app_id: Some("process-name-replacement-fixture".to_string()),
@@ -352,7 +401,7 @@ mod tests {
             working_dir: Some(PathBuf::from(".")),
             args: vec![
                 "-c".to_string(),
-                "(\"$1\" 0.5; sleep 0.15; \"$1\" 0.5) & exit 7".to_string(),
+                "export SW_NAMED_FIXTURE_MS=500; (\"$1\" --exact platform::tests::linux_named_target_fixture; sleep 0.15; \"$1\" --exact platform::tests::linux_named_target_fixture) & exit 7".to_string(),
                 "steamwrapper-process-name-replacement-test".to_string(),
                 named_process.to_string_lossy().to_string(),
             ],

@@ -266,4 +266,40 @@
   <data name="SteamIntegrationRestoredState" xml:space="preserve"><value>The previous Launch Options currently match the restored setting for {0}.</value></data>
   <data name="SteamIntegrationReadyState" xml:space="preserve"><value>Steam settings can be reviewed for {0} before applying.</value></data>
   <data name="SteamOpenFailed" xml:space="preserve"><value>Steam could not be opened. Open the Steam client normally and check this game's Properties.</value></data>
+  <data name="PlayToolError" xml:space="preserve"><value>{0}</value></data>
+  <data name="PlayHistory" xml:space="preserve"><value>Play history</value></data>
+  <data name="ScanRules" xml:space="preserve"><value>Scan rules and folders</value></data>
+  <data name="HideToTray" xml:space="preserve"><value>Minimize to tray</value></data>
+  <data name="TestGame" xml:space="preserve"><value>Test saved profile</value></data>
+  <data name="DetectEntries" xml:space="preserve"><value>Find translated launchers</value></data>
+  <data name="UseEntry" xml:space="preserve"><value>Use selected program</value></data>
+  <data name="NoRuleMatch" xml:space="preserve"><value>Standard executable</value></data>
+  <data name="UseLE" xml:space="preserve"><value>Launch with Locale Emulator</value></data>
+  <data name="EntryHint" xml:space="preserve"><value>Select a program after checking its path and matching rules. Higher scores appear first.</value></data>
+  <data name="NoEntries" xml:space="preserve"><value>No matching programs. Choose a game folder or edit the scan rules.</value></data>
+  <data name="RuleWeights" xml:space="preserve"><value>Score and filename pattern (one pair per line)</value></data>
+  <data name="RuleExcludes" xml:space="preserve"><value>Excluded filename patterns (one per line)</value></data>
+  <data name="RuleIgnore" xml:space="preserve"><value>Skip folders (one pattern per line)</value></data>
+  <data name="RuleFolders" xml:space="preserve"><value>Additional game folders (one full path per line)</value></data>
+  <data name="RuleEmulator" xml:space="preserve"><value>LEProc.exe path (blank for automatic detection)</value></data>
+  <data name="SaveOnlyRules" xml:space="preserve"><value>Save rules</value></data>
+  <data name="TestSaved" xml:space="preserve"><value>Save the current edits before testing this profile.</value></data>
+  <data name="TestStarted" xml:space="preserve"><value>Runner started. Open play history to see its status.</value></data>
+  <data name="PlayDuration" xml:space="preserve"><value>{0} h {1} min</value></data>
+  <data name="GameFilter" xml:space="preserve"><value>Game</value></data>
+  <data name="Calendar" xml:space="preserve"><value>Calendar</value></data>
+  <data name="AllGames" xml:space="preserve"><value>All games</value></data>
+  <data name="YearView" xml:space="preserve"><value>Year</value></data>
+  <data name="MonthView" xml:space="preserve"><value>Month</value></data>
+  <data name="Earlier" xml:space="preserve"><value>Previous period</value></data>
+  <data name="Later" xml:space="preserve"><value>Next period</value></data>
+  <data name="Minutes" xml:space="preserve"><value>min</value></data>
+  <data name="NoActiveGame" xml:space="preserve"><value>No game is running</value></data>
+  <data name="PlayingNow" xml:space="preserve"><value>Playing now</value></data>
+  <data name="PlaySummary" xml:space="preserve"><value>{0}   ·   {1} sessions   ·   {2} active days   ·   {3}-day longest streak</value></data>
+  <data name="Sessions" xml:space="preserve"><value>Sessions</value></data>
+  <data name="NoSessions" xml:space="preserve"><value>No sessions in this period.</value></data>
+  <data name="OpenManager" xml:space="preserve"><value>Open Manager</value></data>
+  <data name="OpenLogs" xml:space="preserve"><value>Open logs</value></data>
+  <data name="TrayExit" xml:space="preserve"><value>Exit</value></data>
 </root>

@@ -23,7 +23,10 @@ pub(super) fn prepare_command(command: &mut Command) {
     command.creation_flags(CREATE_NO_WINDOW.0);
 }
 
-pub(super) fn launch_job(mut command: Command) -> anyhow::Result<ExitStatus> {
+pub(super) fn launch_job(
+    mut command: Command,
+    events: super::Observer,
+) -> anyhow::Result<ExitStatus> {
     command.creation_flags(CREATE_NO_WINDOW.0 | CREATE_SUSPENDED.0);
     let mut child = command
         .spawn()
@@ -58,8 +61,9 @@ pub(super) fn launch_job(mut command: Command) -> anyhow::Result<ExitStatus> {
     resume_main_thread(&child)?;
     suspended_child.disarm();
 
+    super::enter(events, child.id());
+    let job_status = wait_for_job_empty(handles.completion_port, events);
     let launcher_status = child.wait();
-    let job_status = wait_for_job_empty(handles.completion_port);
     match (launcher_status, job_status) {
         (Ok(status), Ok(())) => Ok(status),
         (Err(err), Ok(())) => Err(err).context("failed while waiting for Job Object launcher"),
@@ -112,7 +116,7 @@ fn main_thread_id(process_id: u32) -> anyhow::Result<u32> {
     }
 }
 
-fn wait_for_job_empty(completion_port: HANDLE) -> anyhow::Result<()> {
+fn wait_for_job_empty(completion_port: HANDLE, events: super::Observer) -> anyhow::Result<()> {
     loop {
         let mut message = 0;
         let mut completion_key = 0usize;
@@ -132,6 +136,18 @@ fn wait_for_job_empty(completion_port: HANDLE) -> anyhow::Result<()> {
         }
         // Process-create/exit notifications are informational. Only this message
         // proves that every process assigned to the Job has exited.
+        use windows::Win32::System::SystemServices::{
+            JOB_OBJECT_MSG_ABNORMAL_EXIT_PROCESS, JOB_OBJECT_MSG_EXIT_PROCESS,
+            JOB_OBJECT_MSG_NEW_PROCESS,
+        };
+        let pid = overlapped as usize as u32;
+        match message {
+            JOB_OBJECT_MSG_NEW_PROCESS => super::enter(events, pid),
+            JOB_OBJECT_MSG_EXIT_PROCESS | JOB_OBJECT_MSG_ABNORMAL_EXIT_PROCESS => {
+                super::leave(events, pid)
+            }
+            _ => {}
+        }
         if message == JOB_OBJECT_MSG_ACTIVE_PROCESS_ZERO {
             return Ok(());
         }

@@ -499,3 +499,11 @@ The focused native `runner-update` regression first failed because startup hid a
 - Runner process fixtures prove only their tested platform and lifecycle scenario; they do not establish real Proton, breakaway, Unix daemonize/new-session or Steam Deck compatibility.
 - The stable release includes a complete self-contained Windows directory and a separate unsigned installer. Each executed client, wizard and authenticated-update lane is recorded above; local isolation or public download inspection alone does not establish the wider clean-client matrix.
 - The 2026-09-07–09-08 Dioxus records above are archived historical results, not current WinUI evidence.
+
+## Launcher discovery and play history
+
+On Windows, `cargo test --locked --workspace` covers the game-local v1 invocation, Job sessions, concurrent Runner instances and interrupted heartbeats. Run `pwsh -NoProfile -File scripts/windows/Test-WinUINativeUi.ps1 -Cases play-tools` against the published Manager for launcher confirmation and multiline rule persistence. The Application test gate also checks library BOMs, weighted matches, game filters, DST and cross-month duration and streaks.
+
+Run the extracted-package smoke test with `pwsh -NoProfile -File scripts/windows/Test-PlayToolsPortable.ps1 -PackageDirectory target/winui/releases/v0.2.10-preview.1`.
+
+After publishing Manager, run `pwsh -NoProfile -File scripts/windows/New-PlayHistoryScreenshots.ps1` from an interactive Windows desktop to capture the two calendar screenshots. The script creates a temporary Steam library, seeds a seven-day streak and split weekend sessions, and starts a real Runner fixture. It uses the desktop's current theme and scale. Pass `-OutputDirectory` to keep alternate captures outside the documentation.

@@ -483,3 +483,11 @@ Runner 进程测试覆盖 Linux `process_group`、Windows Job Object，以及两
 - Runner 进程 fixture 仅证明对应平台和已测生命周期场景，不证明真实 Proton、breakaway、Unix daemonize/新 session 或 Steam Deck 兼容性。
 - 稳定版包含完整的 Windows 自包含目录和单独的未签名安装器；上方分别记录实际执行的客户端、向导与认证更新路径，本机隔离或公开下载检查本身不能证明更广泛的干净客户端矩阵。
 - 上述 2026-09-07–09-08 Dioxus 记录是归档历史结果，不是当前 WinUI 证据。
+
+## 启动入口与游玩记录
+
+在 Windows 运行 `cargo test --locked --workspace`，可验证游戏目录中的 v1 入口、Job 会话、两个并发 Runner 和中断心跳。对已发布的管理器运行 `pwsh -NoProfile -File scripts/windows/Test-WinUINativeUi.ps1 -Cases play-tools`，可验证候选入口确认及多行规则保存。Application 测试还覆盖 Steam 库 BOM、匹配权重、按游戏筛选、夏令时和跨月的时长及连续天数。
+
+解压包冒烟测试命令为 `pwsh -NoProfile -File scripts/windows/Test-PlayToolsPortable.ps1 -PackageDirectory target/winui/releases/v0.2.10-preview.1`.
+
+发布 Manager 后，在交互式 Windows 桌面执行 `pwsh -NoProfile -File scripts/windows/New-PlayHistoryScreenshots.ps1` 即可采集两张日历截图。脚本在临时 Steam 库中生成连续七天及周末分两次游玩的记录，同时启动一个真实 Runner 夹具。截图采用当前桌面的主题和缩放比例，其他主题或比例的截图可用 `-OutputDirectory` 保存至文档目录之外。

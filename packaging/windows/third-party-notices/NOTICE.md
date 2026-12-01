@@ -78,5 +78,8 @@ SteamWrapper includes or compiles the following third-party components. Their or
 | windows-sys | 0.61.2 | MIT OR Apache-2.0 | [license-apache-2.0](LICENSES/cargo/windows-sys/0.61.2/license-apache-2.0), [license-mit](LICENSES/cargo/windows-sys/0.61.2/license-mit) |
 | windows-threading | 0.2.1 | MIT OR Apache-2.0 | [license-apache-2.0](LICENSES/cargo/windows-threading/0.2.1/license-apache-2.0), [license-mit](LICENSES/cargo/windows-threading/0.2.1/license-mit) |
 | winnow | 1.0.3 | MIT | [LICENSE-MIT](LICENSES/cargo/winnow/1.0.3/LICENSE-MIT) |
+| itoa | 1.0.19 | MIT OR Apache-2.0 | [LICENSE-APACHE](LICENSES/cargo/itoa/1.0.19/LICENSE-APACHE), [LICENSE-MIT](LICENSES/cargo/itoa/1.0.19/LICENSE-MIT) |
+| serde_json | 1.0.154 | MIT OR Apache-2.0 | [LICENSE-APACHE](LICENSES/cargo/serde_json/1.0.154/LICENSE-APACHE), [LICENSE-MIT](LICENSES/cargo/serde_json/1.0.154/LICENSE-MIT) |
+| zmij | 1.0.23 | MIT | [LICENSE-MIT](LICENSES/cargo/zmij/1.0.23/LICENSE-MIT) |
 
 The .NET runtime third-party notices, Microsoft SDK notices and the generated Inno Setup installer notices are included in addition to library licenses. Upstream files remain separate from SteamWrapper project-owned code. This notice inventory records distribution materials and does not replace legal advice or a signing-provider review.
