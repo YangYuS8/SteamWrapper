@@ -17,6 +17,7 @@ internal sealed class HistoryWindow : Window
     private readonly ComboBox games = new(), mode = new();
     private readonly StackPanel calendar = new() { Spacing = 6 }, details = new() { Spacing = 8 };
     private readonly TextBlock period = Label(19), summary = Label(18), live = Label(14), dayHeading = Label(18);
+    private double annualCellWidth = 13;
     private DateOnly view = DateOnly.FromDateTime(DateTime.Today);
     private DateOnly? selection;
     private IReadOnlyList<PlaySession> sessions = [];
@@ -66,8 +67,18 @@ internal sealed class HistoryWindow : Window
         period.VerticalAlignment = VerticalAlignment.Center;
         nav.Children.Add(period);
         wrapper.Children.Add(nav);
-        wrapper.Children.Add(new ScrollViewer { Content = calendar, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollMode = ScrollMode.Enabled, VerticalScrollMode = ScrollMode.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled });
+        var calendarViewport = new ScrollViewer { Content = calendar, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollMode = ScrollMode.Enabled, VerticalScrollMode = ScrollMode.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        calendarViewport.SizeChanged += (_, e) =>
+        {
+            // Leave space for weekday labels and the inter-column gaps. A narrow window
+            // can still scroll once shrinking the day buttons would make them unreadable.
+            var width = Math.Clamp(Math.Floor((e.NewSize.Width - 26) / 54) - 2, 9, 13);
+            if (annualCellWidth == width) return;
+            annualCellWidth = width;
+            if (mode.SelectedIndex == 0) Render();
+        };
+        wrapper.Children.Add(calendarViewport);
         var legend = new StackPanel { Spacing = 6, Orientation = Orientation.Horizontal };
         for (int i = 0; i < ColorsByTime.Length; i++)
         {
@@ -114,19 +125,10 @@ internal sealed class HistoryWindow : Window
         var first = new DateOnly(view.Year, annual ? 1 : view.Month, 1);
         var end = annual ? first.AddYears(1) : first.AddMonths(1);
         var id = (games.SelectedItem as ComboBoxItem)?.Tag as string;
-        var slices = sessions.Where(s => id is null || s.AppId == id).SelectMany(s => PlayHistory.Split(s, TimeZoneInfo.Local))
-            .Where(s => s.Day >= first && s.Day < end).ToLookup(s => s.Day);
-        var total = TimeSpan.FromMilliseconds(slices.SelectMany(g => g).Sum(s => s.Duration.TotalMilliseconds));
-        int streak = 0, longest = 0;
-        DateOnly? previous = null;
-        foreach (var day in slices.Select(g => g.Key).Order())
-        {
-            streak = previous?.AddDays(1) == day ? streak + 1 : 1;
-            longest = Math.Max(longest, streak);
-            previous = day;
-        }
+        var statistics = PlayHistory.Summarize(sessions, id, first, end, TimeZoneInfo.Local);
+        var slices = statistics.Days;
         period.Text = annual ? view.Year.ToString() : view.ToString("yyyy · MM");
-        summary.Text = string.Format(strings["PlaySummary"], Duration(total), slices.SelectMany(g => g).Select(x => x.Session).Distinct().Count(), slices.Count, longest);
+        summary.Text = string.Format(strings["PlaySummary"], Duration(statistics.Total), statistics.Count, statistics.ActiveDays, statistics.LongestStreak);
         calendar.Children.Clear();
         var grid = new Grid { RowSpacing = annual ? 2 : 4, ColumnSpacing = annual ? 2 : 4, HorizontalAlignment = HorizontalAlignment.Left };
         var offset = ((int)first.DayOfWeek + 6) % 7;
@@ -156,7 +158,7 @@ internal sealed class HistoryWindow : Window
             var minutes = slices[day].Sum(s => s.Duration.TotalMinutes);
             var level = Level(minutes);
             var tip = $"{day:yyyy-MM-dd}   ·   {Duration(TimeSpan.FromMinutes(minutes))}";
-            var cell = new Button { Padding = new Thickness(0), MinWidth = 0, MinHeight = 0, Width = annual ? 13 : 46,
+            var cell = new Button { Padding = new Thickness(0), MinWidth = 0, MinHeight = 0, Width = annual ? annualCellWidth : 46,
                 Height = annual ? 13 : 34, CornerRadius = new CornerRadius(3), Background = new SolidColorBrush(ColorsByTime[level]),
                 BorderThickness = new Thickness(selection == day ? 2 : 0), BorderBrush = new SolidColorBrush(Colors.Black),
                 Foreground = new SolidColorBrush(level < 3 ? Colors.Black : Colors.White), Content = annual ? null : day.Day.ToString() };

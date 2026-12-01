@@ -289,8 +289,8 @@
   <data name="GameFilter" xml:space="preserve"><value>筛选游戏</value></data>
   <data name="Calendar" xml:space="preserve"><value>日历视图</value></data>
   <data name="AllGames" xml:space="preserve"><value>全部游戏</value></data>
-  <data name="YearView" xml:space="preserve"><value>全年</value></data>
-  <data name="MonthView" xml:space="preserve"><value>本月</value></data>
+  <data name="YearView" xml:space="preserve"><value>年视图</value></data>
+  <data name="MonthView" xml:space="preserve"><value>月视图</value></data>
   <data name="Earlier" xml:space="preserve"><value>上一周期</value></data>
   <data name="Later" xml:space="preserve"><value>下一周期</value></data>
   <data name="Minutes" xml:space="preserve"><value>分钟</value></data>

@@ -50,6 +50,27 @@ public class PlayToolsTests
     }
 
     [TestMethod]
+    public void CalendarFiltersTheGameAndCountsACrossMonthSessionOnlyOnce()
+    {
+        static PlaySession Session(string id, int day, int hour, int minutes)
+        {
+            var start = new DateTimeOffset(2026, 1, day, hour, 0, 0, TimeSpan.Zero);
+            return new(id, id, id, "game.exe", start.ToUnixTimeMilliseconds(), start.AddMinutes(minutes).ToUnixTimeMilliseconds(), true, [], []);
+        }
+        PlaySession[] sessions = [Session("42", 31, 23, 1500), Session("42", 29, 12, 90), Session("43", 31, 23, 80)];
+        var result = PlayHistory.Summarize(sessions, "42", new(2026, 2, 1), new(2026, 3, 1), TimeZoneInfo.Utc);
+        Assert.AreEqual(TimeSpan.FromHours(24), result.Total);
+        Assert.AreEqual(1, result.Count);
+        Assert.AreEqual(1, result.LongestStreak);
+        Assert.AreEqual(1, result.Days.Count);
+        var year = PlayHistory.Summarize(sessions, null, new(2026, 1, 1), new(2027, 1, 1), TimeZoneInfo.Utc);
+        Assert.AreEqual(3, year.Count);
+        Assert.AreEqual(3, year.Days.Count);
+        Assert.AreEqual(2, year.LongestStreak);
+        Assert.AreEqual(TimeSpan.FromMinutes(1670), year.Total);
+    }
+
+    [TestMethod]
     public void MidnightAndRepeatedHourUseElapsedInstants()
     {
         var zone = TimeZoneInfo.FindSystemTimeZoneById("Eastern Standard Time");
