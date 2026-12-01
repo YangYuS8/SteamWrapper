@@ -51,9 +51,7 @@ Set-Content -LiteralPath "$data/ui-settings.json" -Value '{"language":"zh-CN"}' 
 Set-Content -LiteralPath "$steam/steamapps/appmanifest_480.acf" -Encoding utf8NoBOM -Value '"AppState" { "appid" "480" "name" "星空来信" "installdir" "星空来信" }'
 Copy-Item "$publish/Runner/*" "$data/bin"
 $shell = Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/powershell.exe'
-@'
-for ($i = 0; $i -lt 180 -and !(Test-Path -LiteralPath 'finished'); $i++) { Start-Sleep -Seconds 1 }
-'@ | Set-Content -LiteralPath "$game/session.ps1"
+$waitCommand = 'for ($i = 0; $i -lt 180 -and !(Test-Path -LiteralPath ''finished''); $i++) { Start-Sleep -Seconds 1 }'
 # Use a TOML basic string so temporary paths containing apostrophes also work.
 $dirToml = ConvertTo-Json $game -Compress
 $shellToml = ConvertTo-Json $shell -Compress
@@ -64,7 +62,7 @@ name = "夏日回声"
 game_dir = $dirToml
 target = $shellToml
 working_dir = $dirToml
-args = ["-NoProfile", "-File", "session.ps1"]
+args = ["-NoProfile", "-Command", $(ConvertTo-Json $waitCommand -Compress)]
 wait_mode = "job"
 "@ | Set-Content -LiteralPath "$data/profiles.toml" -Encoding utf8NoBOM
 function Start-Fixture([string]$file, [string[]]$arguments) {
@@ -169,5 +167,6 @@ try {
     [IO.File]::WriteAllText("$game/finished", '')
     if ($history) { $history.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close() }
     if ($manager -and !$manager.HasExited) { [void]$manager.CloseMainWindow() }
-    if (!$runner.WaitForExit(12000) -or $runner.ExitCode -ne 0) { throw 'The isolated live session failed to exit cleanly.' }
+    if (!$runner.WaitForExit(12000)) { throw "The isolated Runner is still active in $root." }
+    if ($runner.ExitCode -ne 0) { throw "The isolated Runner returned $($runner.ExitCode). See $data/logs." }
 }
