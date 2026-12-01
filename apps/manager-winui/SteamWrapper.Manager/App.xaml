@@ -6,6 +6,9 @@
       <ResourceDictionary.MergedDictionaries>
         <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
       </ResourceDictionary.MergedDictionaries>
+      <Style x:Key="PlayHistoryScrollStyle" TargetType="ScrollViewer">
+        <Setter Property="Background" Value="{ThemeResource ApplicationPageBackgroundThemeBrush}" />
+      </Style>
     </ResourceDictionary>
   </Application.Resources>
 </Application>

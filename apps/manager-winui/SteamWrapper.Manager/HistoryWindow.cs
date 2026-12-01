@@ -1,4 +1,3 @@
-using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Automation;
@@ -22,11 +21,16 @@ internal sealed class HistoryWindow : Window
     private DateOnly? selection;
     private IReadOnlyList<PlaySession> sessions = [];
     private bool loading, closed;
-    private static readonly Color[] ColorsByTime = [
-        Color.FromArgb(255, 225, 232, 229), Color.FromArgb(255, 168, 216, 192),
-        Color.FromArgb(255, 104, 183, 148), Color.FromArgb(255, 46, 138, 101), Color.FromArgb(255, 17, 91, 67)];
+    private readonly StackPanel legend = new() { Spacing = 6, Orientation = Orientation.Horizontal };
+    private readonly Dictionary<uint, SolidColorBrush> brushes = [];
+    private HeatmapPalette Palette => calendar.ActualTheme == ElementTheme.Dark ? HeatmapPalette.Dark : HeatmapPalette.Light;
+    private SolidColorBrush BrushFor(uint rgb)
+    {
+        if (!brushes.TryGetValue(rgb, out var brush))
+            brushes[rgb] = brush = new SolidColorBrush(Color.FromArgb(255, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
+        return brush;
+    }
     private static TextBlock Label(double size) => new() { FontSize = size, TextWrapping = TextWrapping.Wrap };
-    private static int Level(double min) => min <= 0 ? 0 : min < 30 ? 1 : min < 60 ? 2 : min < 120 ? 3 : 4;
     private string Duration(TimeSpan t) => string.Format(strings["PlayDuration"], (int)t.TotalHours, t.Minutes);
 
     public HistoryWindow(string directory, Localizer strings)
@@ -79,22 +83,36 @@ internal sealed class HistoryWindow : Window
             if (mode.SelectedIndex == 0) Render();
         };
         wrapper.Children.Add(calendarViewport);
-        var legend = new StackPanel { Spacing = 6, Orientation = Orientation.Horizontal };
-        for (int i = 0; i < ColorsByTime.Length; i++)
-        {
-            legend.Children.Add(new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(3), Background = new SolidColorBrush(ColorsByTime[i]) });
-            legend.Children.Add(new TextBlock { Text = new[] { "0", "<30", "30–59", "60–119", "120+" }[i], FontSize = 12 });
-        }
-        legend.Children.Add(new TextBlock { Text = strings["Minutes"], FontSize = 12 });
         wrapper.Children.Add(legend);
         wrapper.Children.Add(dayHeading);
         wrapper.Children.Add(details);
-        Content = new ScrollViewer { Content = wrapper, Background = (Brush)Microsoft.UI.Xaml.Application.Current.Resources["ApplicationPageBackgroundThemeBrush"] };
+        Content = new ScrollViewer { Content = wrapper, Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["PlayHistoryScrollStyle"] };
+        calendar.ActualThemeChanged += (_, _) => { RenderLegend(); Render(); };
         games.SelectionChanged += (_, _) => { selection = null; Render(); };
         mode.SelectionChanged += (_, _) => { selection = null; Render(); };
         Closed += (_, _) => { closed = true; timer.Stop(); };
         timer.Tick += async (_, _) => await RefreshAsync();
-        wrapper.Loaded += async (_, _) => { await RefreshAsync(true); if (!closed) timer.Start(); };
+        wrapper.Loaded += async (_, _) => { RenderLegend(); await RefreshAsync(true); if (!closed) timer.Start(); };
+    }
+
+    private Border Swatch(DaySwatch colors, bool selected = false) => new()
+    {
+        CornerRadius = new CornerRadius(3), Background = BrushFor(colors.Fill),
+        BorderThickness = new Thickness(selected ? 2 : 1), BorderBrush = BrushFor(selected ? Palette.Selection : colors.Edge)
+    };
+
+    private void RenderLegend()
+    {
+        string[] labels = ["0", "<30", "30–59", "60–119", "120+"];
+        legend.Children.Clear();
+        for (int i = 0; i < labels.Length; i++)
+        {
+            var patch = Swatch(Palette.Levels[i]);
+            patch.Width = patch.Height = 14;
+            legend.Children.Add(patch);
+            legend.Children.Add(new TextBlock { Text = labels[i], FontSize = 12 });
+        }
+        legend.Children.Add(new TextBlock { Text = strings["Minutes"], FontSize = 12 });
     }
 
     private async Task RefreshAsync(bool force = false)
@@ -156,12 +174,14 @@ internal sealed class HistoryWindow : Window
         for (var day = first; day < end; day = day.AddDays(1))
         {
             var minutes = slices[day].Sum(s => s.Duration.TotalMinutes);
-            var level = Level(minutes);
+            var colors = Palette.ForMinutes(minutes);
             var tip = $"{day:yyyy-MM-dd}   ·   {Duration(TimeSpan.FromMinutes(minutes))}";
+            var face = Swatch(colors, selection == day);
+            if (!annual) face.Child = new TextBlock { Text = day.Day.ToString(), Foreground = BrushFor(colors.Text),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             var cell = new Button { Padding = new Thickness(0), MinWidth = 0, MinHeight = 0, Width = annual ? annualCellWidth : 46,
-                Height = annual ? 13 : 34, CornerRadius = new CornerRadius(3), Background = new SolidColorBrush(ColorsByTime[level]),
-                BorderThickness = new Thickness(selection == day ? 2 : 0), BorderBrush = new SolidColorBrush(Colors.Black),
-                Foreground = new SolidColorBrush(level < 3 ? Colors.Black : Colors.White), Content = annual ? null : day.Day.ToString() };
+                Height = annual ? 13 : 34, CornerRadius = new CornerRadius(3), BorderThickness = new Thickness(0),
+                HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch, Content = face };
             AutomationProperties.SetName(cell, tip);
             ToolTipService.SetToolTip(cell,tip);
             var selected = day;

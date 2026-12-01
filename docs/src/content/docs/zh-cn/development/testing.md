@@ -489,3 +489,5 @@ Runner 进程测试覆盖 Linux `process_group`、Windows Job Object，以及两
 在 Windows 运行 `cargo test --locked --workspace`，可验证游戏目录中的 v1 入口、Job 会话、两个并发 Runner 和中断心跳。对已发布的管理器运行 `pwsh -NoProfile -File scripts/windows/Test-WinUINativeUi.ps1 -Cases play-tools`，可验证候选入口确认及多行规则保存。Application 测试还覆盖 Steam 库 BOM、匹配权重、按游戏筛选、夏令时和跨月的时长及连续天数。
 
 解压包冒烟测试命令为 `pwsh -NoProfile -File scripts/windows/Test-PlayToolsPortable.ps1 -PackageDirectory target/winui/releases/v0.2.10-preview.1`.
+
+发布 Manager 后，在交互式 Windows 桌面执行 `pwsh -NoProfile -File scripts/windows/New-PlayHistoryScreenshots.ps1` 即可采集两张日历截图。脚本在临时 Steam 库中生成连续七天及周末分两次游玩的记录，同时启动一个真实 Runner 夹具。截图采用当前桌面的主题和缩放比例，其他主题或比例的截图可用 `-OutputDirectory` 保存至文档目录之外。
