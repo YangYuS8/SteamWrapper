@@ -300,14 +300,26 @@ mod tests {
         assert_eq!(fs::read_to_string(marker).unwrap(), "done");
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn linux_named_target_fixture() {
+        if let Ok(duration) = std::env::var("SW_NAMED_FIXTURE_MS") {
+            thread::sleep(Duration::from_millis(duration.parse().unwrap()));
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    fn named_linux_fixture(root: &TempDir, name: &str) -> PathBuf {
+        let path = root.path().join(name);
+        fs::copy(std::env::current_exe().unwrap(), &path).expect("copy named fixture binary");
+        path
+    }
+
     #[test]
     #[cfg(target_os = "linux")]
     fn process_name_waits_for_a_new_named_process_after_launcher_exits() {
-        use std::os::unix::fs::symlink;
-
         let root = TempDir::new("process-name");
-        let named_process = root.path().join("sw-game-test");
-        symlink("/bin/sleep", &named_process).expect("create named process fixture");
+        let named_process = named_linux_fixture(&root, "sw-game-test");
         let profile = Profile {
             name: "process name fixture".to_string(),
             app_id: Some("process-name-fixture".to_string()),
@@ -317,7 +329,7 @@ mod tests {
             working_dir: Some(PathBuf::from(".")),
             args: vec![
                 "-c".to_string(),
-                "\"$1\" 0.4 & exit 7".to_string(),
+                "SW_NAMED_FIXTURE_MS=400 \"$1\" --exact platform::tests::linux_named_target_fixture & exit 7".to_string(),
                 "steamwrapper-process-name-test".to_string(),
                 named_process.to_string_lossy().to_string(),
             ],
@@ -338,13 +350,11 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn process_name_ignores_matching_processes_that_existed_before_launch() {
-        use std::os::unix::fs::symlink;
-
         let root = TempDir::new("process-name-baseline");
-        let named_process = root.path().join("sw-game-base");
-        symlink("/bin/sleep", &named_process).expect("create baseline process fixture");
+        let named_process = named_linux_fixture(&root, "sw-game-base");
         let mut existing = Command::new(&named_process)
-            .arg("2")
+            .env("SW_NAMED_FIXTURE_MS", "2000")
+            .args(["--exact", "platform::tests::linux_named_target_fixture"])
             .spawn()
             .expect("start baseline process");
         let profile = Profile {
@@ -356,7 +366,7 @@ mod tests {
             working_dir: Some(PathBuf::from(".")),
             args: vec![
                 "-c".to_string(),
-                "\"$1\" 0.4 & exit 7".to_string(),
+                "SW_NAMED_FIXTURE_MS=400 \"$1\" --exact platform::tests::linux_named_target_fixture & exit 7".to_string(),
                 "steamwrapper-process-name-baseline-test".to_string(),
                 named_process.to_string_lossy().to_string(),
             ],
@@ -380,11 +390,8 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn process_name_waits_across_named_process_replacement() {
-        use std::os::unix::fs::symlink;
-
         let root = TempDir::new("process-name-replacement");
-        let named_process = root.path().join("sw-game-repl");
-        symlink("/bin/sleep", &named_process).expect("create replacement process fixture");
+        let named_process = named_linux_fixture(&root, "sw-game-repl");
         let profile = Profile {
             name: "process replacement fixture".to_string(),
             app_id: Some("process-name-replacement-fixture".to_string()),
@@ -394,7 +401,7 @@ mod tests {
             working_dir: Some(PathBuf::from(".")),
             args: vec![
                 "-c".to_string(),
-                "(\"$1\" 0.5; sleep 0.15; \"$1\" 0.5) & exit 7".to_string(),
+                "export SW_NAMED_FIXTURE_MS=500; (\"$1\" --exact platform::tests::linux_named_target_fixture; sleep 0.15; \"$1\" --exact platform::tests::linux_named_target_fixture) & exit 7".to_string(),
                 "steamwrapper-process-name-replacement-test".to_string(),
                 named_process.to_string_lossy().to_string(),
             ],

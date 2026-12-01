@@ -38,6 +38,23 @@ fn old_game_local_wrapper_forwards_arguments_cwd_environment_and_full_exit_code(
         fs::read_to_string(root.join("result")).unwrap(),
         "引継|中文 two words"
     );
+    // The v1 default waits for descendants even when the setting is omitted.
+    fs::write(
+        root.join("wrapper.config.json"),
+        r#"{"LauncherExe":"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"}"#,
+    )
+    .unwrap();
+    fs::write(root.join("parent.ps1"), r#"Start-Process -WindowStyle Hidden -FilePath powershell.exe -ArgumentList '-NoProfile -File child.ps1'; exit 278"#).unwrap();
+    fs::write(root.join("child.ps1"), "Start-Sleep -Milliseconds 600; [IO.File]::WriteAllText((Join-Path $pwd 'child-ended'), 'ok')").unwrap();
+    assert_eq!(
+        run()
+            .args(["-NoProfile", "-File", "parent.ps1"])
+            .status()
+            .unwrap()
+            .code(),
+        Some(278)
+    );
+    assert_eq!(fs::read_to_string(root.join("child-ended")).unwrap(), "ok");
     fs::write(
         root.join("wrapper.config.json"),
         r#"{"LauncherExe":"missing.exe"}"#,
