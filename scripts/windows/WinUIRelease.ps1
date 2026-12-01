@@ -112,7 +112,7 @@ function Get-WinUIReleaseFiles([string]$PublishDirectory, [string]$RepositoryRoo
             if ($visited -gt 10000) { throw 'Release publish tree exceeds the 10,000-entry limit.' }
             if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Release contents must not contain reparse points: $($item.FullName)" }
             $relative = [IO.Path]::GetRelativePath($publish, $item.FullName).Replace('\', '/')
-            if ($relative -match '[\r\n]' -or $relative -match '(?i)(^|/)(\.env(?:\..*)?|\.git|profiles\.toml|ui-settings\.json(?:\..*)?|logs|backups|cache)(/|$)') {
+            if ($relative -match '[\r\n]' -or $relative -match '(?i)(^|/)(\.env(?:\..*)?|\.git|profiles\.toml|ui-settings\.json(?:\..*)?|entry-rules\.json(?:\..*)?|wrapper\.config\.json|sessions|logs|backups|cache)(/|$)') {
                 throw "Release publish directory contains private or runtime data: $relative"
             }
             if ($item -is [IO.DirectoryInfo]) { $pending.Push($item.FullName); continue }
@@ -276,7 +276,7 @@ function Test-WinUIReleasePackageDirectory {
                 @($record.path.Split('/') | Where-Object { $_ -eq '' -or $_ -eq '.' -or $_ -eq '..' }).Count -gt 0 -or -not $paths.Add($record.path) -or
                 $record.bytes -isnot [long] -and $record.bytes -isnot [int] -or $record.bytes -lt 0 -or $record.bytes -gt 512MB -or
                 $record.sha256 -cnotmatch '^[0-9a-f]{64}$') { throw 'Release file inventory contains an unsafe path, duplicate, size or SHA-256.' }
-            if ($record.path -match '(?i)(^|/)(\.env(?:\..*)?|\.git|profiles\.toml|ui-settings\.json(?:\..*)?|logs|backups|cache)(/|$)') {
+            if ($record.path -match '(?i)(^|/)(\.env(?:\..*)?|\.git|profiles\.toml|ui-settings\.json(?:\..*)?|entry-rules\.json(?:\..*)?|wrapper\.config\.json|sessions|logs|backups|cache)(/|$)') {
                 throw 'Release file inventory contains private or runtime data.'
             }
             $totalBytes += $record.bytes

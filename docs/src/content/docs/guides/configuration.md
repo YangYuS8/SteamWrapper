@@ -171,3 +171,9 @@ A portable copy offers the release page instead: download the new ZIP and extrac
 The default download source is **Automatic**, which tries GitHub first. **Download source** also lets you choose GitHub or CNB when a connection fails. CNB fallback requires the release and update information to have been published there; it may be unavailable for early releases. Connection or verification failures leave the current installation in place. A build without in-app update support says so and still offers the official release page. The existing `v0.2.4-preview.1` release predates this update interface.
 
 The implementation boundaries are in the [profile store](https://github.com/YangYuS8/SteamWrapper/blob/main/apps/manager-winui/SteamWrapper.Application/Profiles/ProfileStore.cs) and [Runner profile model](https://github.com/YangYuS8/SteamWrapper/blob/main/crates/core/src/profile.rs).
+
+## Translation launchers and local statistics
+
+In the development preview, choose **Find translated launchers** after selecting your game or translation folder. Check the path and score before accepting a candidate. Add other local folders in **Scan rules and folders**, where you can change matching weights, wildcard exclusions, ignored folders and the optional path to Locale Emulator. Save the profile, then select **Test saved profile** for a direct Runner test. Launch from Steam for Steam playtime.
+
+Open **Play history** and choose a game, year or month. Click a date for session details. The current game and observed PIDs appear above the calendar. **Minimize to tray** makes history, the main window and the logs directory available from the notification area. By default records live in the SteamWrapper data directory under `sessions`. Set `STEAMWRAPPER_HISTORY_DIR` to the same absolute path for Steam and Manager to keep those records on a portable drive.

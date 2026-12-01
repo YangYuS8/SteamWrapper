@@ -1,0 +1,187 @@
+using Microsoft.UI;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Media;
+using SteamWrapper.Application.Localization;
+using SteamWrapper.Application.Services;
+using Windows.UI;
+
+namespace SteamWrapper.Manager;
+
+internal sealed class HistoryWindow : Window
+{
+    private readonly Localizer strings;
+    private readonly PlayHistoryReader reader;
+    private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromSeconds(4) };
+    private readonly ComboBox games = new(), mode = new();
+    private readonly StackPanel calendar = new() { Spacing = 6 }, details = new() { Spacing = 8 };
+    private readonly TextBlock period = Label(19), summary = Label(18), live = Label(14), dayHeading = Label(18);
+    private DateOnly view = DateOnly.FromDateTime(DateTime.Today);
+    private DateOnly? selection;
+    private IReadOnlyList<PlaySession> sessions = [];
+    private bool loading, closed;
+    private static readonly Color[] ColorsByTime = [
+        Color.FromArgb(255, 225, 232, 229), Color.FromArgb(255, 168, 216, 192),
+        Color.FromArgb(255, 104, 183, 148), Color.FromArgb(255, 46, 138, 101), Color.FromArgb(255, 17, 91, 67)];
+    private static TextBlock Label(double size) => new() { FontSize = size, TextWrapping = TextWrapping.Wrap };
+    private static int Level(double min) => min <= 0 ? 0 : min < 30 ? 1 : min < 60 ? 2 : min < 120 ? 3 : 4;
+    private string Duration(TimeSpan t) => string.Format(strings["PlayDuration"], (int)t.TotalHours, t.Minutes);
+
+    public HistoryWindow(string directory, Localizer strings)
+    {
+        reader = new(directory);
+        this.strings = strings;
+        Title = strings["PlayHistory"];
+        AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "steamwrapper.ico"));
+        var wrapper = new StackPanel { Padding = new Thickness(28), Spacing = 18 };
+        wrapper.Language = strings.Language;
+        var title = Label(30);
+        title.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        title.Text = Title;
+        wrapper.Children.Add(title);
+        wrapper.Children.Add(live);
+        var filters = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        games.Header = strings["GameFilter"];
+        games.MaxWidth = 320;
+        games.Items.Add(new ComboBoxItem { Content = strings["AllGames"] });
+        games.SelectedIndex = 0;
+        mode.Header = strings["Calendar"];
+        mode.Items.Add(strings["YearView"]);
+        mode.Items.Add(strings["MonthView"]);
+        mode.SelectedIndex = 0;
+        filters.Children.Add(games);
+        filters.Children.Add(mode);
+        wrapper.Children.Add(filters);
+        wrapper.Children.Add(summary);
+        var nav = new StackPanel { Spacing = 12, Orientation = Orientation.Horizontal };
+        foreach (var delta in new[] { -1, 1 })
+        {
+            var b = new Button { Content = delta < 0 ? "‹" : "›", FontSize = 19 };
+            AutomationProperties.SetName(b, strings[delta < 0 ? "Earlier" : "Later"]);
+            b.Click += (_, _) => { if ((view.Year <= 2 && delta < 0) || (view.Year >= 9998 && delta > 0)) return;
+                view = mode.SelectedIndex == 0 ? view.AddYears(delta) : view.AddMonths(delta); selection = null; Render(); };
+            nav.Children.Add(b);
+        }
+        period.VerticalAlignment = VerticalAlignment.Center;
+        nav.Children.Add(period);
+        wrapper.Children.Add(nav);
+        wrapper.Children.Add(new ScrollViewer { Content = calendar, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollMode = ScrollMode.Enabled, VerticalScrollMode = ScrollMode.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled });
+        var legend = new StackPanel { Spacing = 6, Orientation = Orientation.Horizontal };
+        for (int i = 0; i < ColorsByTime.Length; i++)
+        {
+            legend.Children.Add(new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(3), Background = new SolidColorBrush(ColorsByTime[i]) });
+            legend.Children.Add(new TextBlock { Text = new[] { "0", "<30", "30–59", "60–119", "120+" }[i], FontSize = 12 });
+        }
+        legend.Children.Add(new TextBlock { Text = strings["Minutes"], FontSize = 12 });
+        wrapper.Children.Add(legend);
+        wrapper.Children.Add(dayHeading);
+        wrapper.Children.Add(details);
+        Content = new ScrollViewer { Content = wrapper, Background = (Brush)Microsoft.UI.Xaml.Application.Current.Resources["ApplicationPageBackgroundThemeBrush"] };
+        games.SelectionChanged += (_, _) => { selection = null; Render(); };
+        mode.SelectionChanged += (_, _) => { selection = null; Render(); };
+        Closed += (_, _) => { closed = true; timer.Stop(); };
+        timer.Tick += async (_, _) => await RefreshAsync();
+        wrapper.Loaded += async (_, _) => { await RefreshAsync(true); if (!closed) timer.Start(); };
+    }
+
+    private async Task RefreshAsync(bool force = false)
+    {
+        if (loading) return;
+        loading = true;
+        try
+        {
+            var next = await Task.Run(reader.Read);
+            if (closed) return;
+            var now = DateTimeOffset.UtcNow;
+            var running = next.Where(s => s.IsLive(now)).Select(s => $"{s.Name}   ·   {TimeSpan.FromMilliseconds(s.Last - s.Start):hh\\:mm\\:ss}   ·   {string.Join(", ", s.Active.Select(s.DescribeProcess))}").ToArray();
+            live.Text = running.Length == 0 ? strings["NoActiveGame"] : strings["PlayingNow"] + "\n" + string.Join("\n", running);
+            if (!force && next.Select(s => (s.AppId,s.Start,s.Last,s.Finished)).SequenceEqual(sessions.Select(s => (s.AppId,s.Start,s.Last,s.Finished)))) return;
+            sessions = next;
+            foreach (var s in next.DistinctBy(s => s.AppId))
+                if (!games.Items.Cast<ComboBoxItem>().Any(i => Equals(i.Tag,s.AppId)))
+                    games.Items.Add(new ComboBoxItem { Content = $"{s.Name}  ·  {s.AppId}", Tag = s.AppId });
+            Render();
+        }
+        catch (Exception ex) { live.Text = ex.Message; }
+        finally { loading = false; }
+    }
+
+    private void Render()
+    {
+        var annual = mode.SelectedIndex == 0;
+        var first = new DateOnly(view.Year, annual ? 1 : view.Month, 1);
+        var end = annual ? first.AddYears(1) : first.AddMonths(1);
+        var id = (games.SelectedItem as ComboBoxItem)?.Tag as string;
+        var slices = sessions.Where(s => id is null || s.AppId == id).SelectMany(s => PlayHistory.Split(s, TimeZoneInfo.Local))
+            .Where(s => s.Day >= first && s.Day < end).ToLookup(s => s.Day);
+        var total = TimeSpan.FromMilliseconds(slices.SelectMany(g => g).Sum(s => s.Duration.TotalMilliseconds));
+        int streak = 0, longest = 0;
+        DateOnly? previous = null;
+        foreach (var day in slices.Select(g => g.Key).Order())
+        {
+            streak = previous?.AddDays(1) == day ? streak + 1 : 1;
+            longest = Math.Max(longest, streak);
+            previous = day;
+        }
+        period.Text = annual ? view.Year.ToString() : view.ToString("yyyy · MM");
+        summary.Text = string.Format(strings["PlaySummary"], Duration(total), slices.SelectMany(g => g).Select(x => x.Session).Distinct().Count(), slices.Count, longest);
+        calendar.Children.Clear();
+        var grid = new Grid { RowSpacing = annual ? 2 : 4, ColumnSpacing = annual ? 2 : 4, HorizontalAlignment = HorizontalAlignment.Left };
+        var offset = ((int)first.DayOfWeek + 6) % 7;
+        var weeks = (end.DayNumber - first.DayNumber + offset + 6) / 7;
+        for (int i = 0; i < (annual ? weeks + 1 : 7); i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        for (int i = 0; i < (annual ? 8 : weeks + 1); i++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var culture = System.Globalization.CultureInfo.GetCultureInfo(strings.Language);
+        void Caption(string text, int row, int column, int span = 1)
+        {
+            var label = new TextBlock { Text = text, FontSize = 11, Opacity = .8, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetRow(label, row); Grid.SetColumn(label, column); Grid.SetColumnSpan(label, span);
+            grid.Children.Add(label);
+        }
+        for (var weekday = 0; weekday < 7; weekday++)
+        {
+            var name = culture.DateTimeFormat.GetShortestDayName((DayOfWeek)((weekday + 1) % 7));
+            if (!annual || weekday % 2 == 0) Caption(name, annual ? weekday + 1 : 0, annual ? 0 : weekday);
+        }
+        if (annual)
+            for (var month = 1; month <= 12; month++)
+            {
+                var index = (new DateOnly(view.Year, month, 1).DayNumber - first.DayNumber + offset) / 7;
+                Caption(culture.DateTimeFormat.GetAbbreviatedMonthName(month), 0, index + 1, 3);
+            }
+        for (var day = first; day < end; day = day.AddDays(1))
+        {
+            var minutes = slices[day].Sum(s => s.Duration.TotalMinutes);
+            var level = Level(minutes);
+            var tip = $"{day:yyyy-MM-dd}   ·   {Duration(TimeSpan.FromMinutes(minutes))}";
+            var cell = new Button { Padding = new Thickness(0), MinWidth = 0, MinHeight = 0, Width = annual ? 13 : 46,
+                Height = annual ? 13 : 34, CornerRadius = new CornerRadius(3), Background = new SolidColorBrush(ColorsByTime[level]),
+                BorderThickness = new Thickness(selection == day ? 2 : 0), BorderBrush = new SolidColorBrush(Colors.Black),
+                Foreground = new SolidColorBrush(level < 3 ? Colors.Black : Colors.White), Content = annual ? null : day.Day.ToString() };
+            AutomationProperties.SetName(cell, tip);
+            ToolTipService.SetToolTip(cell,tip);
+            var selected = day;
+            cell.Click += (_, _) => { selection = selection == selected ? null : selected; Render(); };
+            var n = day.DayNumber - first.DayNumber + offset;
+            Grid.SetColumn(cell, annual ? 1 + n / 7 : n % 7);
+            Grid.SetRow(cell, 1 + (annual ? n % 7 : n / 7));
+            grid.Children.Add(cell);
+        }
+        calendar.Children.Add(grid);
+        dayHeading.Text = selection?.ToString("yyyy-MM-dd") ?? strings["Sessions"];
+        details.Children.Clear();
+        var rows = (selection is DateOnly d ? slices[d] : slices.SelectMany(g => g)).GroupBy(x => x.Session).OrderByDescending(g => g.Key.Start);
+        foreach (var group in rows)
+        {
+            var s = group.Key;
+            var line = Label(14);
+            var from = DateTimeOffset.FromUnixTimeMilliseconds(s.Start).ToLocalTime();
+            var to = DateTimeOffset.FromUnixTimeMilliseconds(s.Last).ToLocalTime();
+            line.Text = $"{from:MM-dd HH:mm} – {to:MM-dd HH:mm}   ·   {s.Name}   ·   {Duration(TimeSpan.FromMilliseconds(group.Sum(x => x.Duration.TotalMilliseconds)))}\n{Path.GetFileName(s.Target)}   ·   {string.Join(", ",s.Processes.Select(s.DescribeProcess))}";
+            details.Children.Add(line);
+        }
+        if (details.Children.Count == 0) details.Children.Add(new TextBlock { Text = strings["NoSessions"], Opacity = .7 });
+    }
+}

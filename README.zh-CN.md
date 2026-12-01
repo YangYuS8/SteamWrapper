@@ -20,6 +20,26 @@ Manager 首次启动跟随已支持的系统界面语言，不支持时回退英
 
 拉取请求与 `main` 运行相关测试及编译检查。版本标签构建并发布 Setup 和便携 ZIP：纯版本标签选择稳定版，预发布后缀选择预览版；手动工作流只生成试用产物，不公开发布 Release。Windows Authenticode 签名是可选项，应用更新通过项目签名元数据认证并校验精确安装包。[v0.2.9 完整标签工作流](https://github.com/YangYuS8/SteamWrapper/actions/runs/37557175992)已通过，两站三个下载附件及签名更新渠道均经独立核验。客户端／原生结果继续保留准确的载荷与环境范围。详见[发布准备](https://yangyus8.top/SteamWrapper/zh-cn/development/distribution/)和[代码签名政策](https://yangyus8.top/SteamWrapper/zh-cn/project/design/code-signing/)。
 
+## 识别汉化入口与本地游玩记录
+
+开发版增加了入口识别、系统托盘和游玩日历。便携 ZIP 自带 WinUI 3 管理器及所需 .NET、Windows App SDK 文件，解压后请保留整个目录。双击根目录的 `SteamWrapper.exe` 或传入 `--gui` 即可进入管理器。Steam 日常启动使用独立的单文件 Rust Runner。
+
+1. 选择「添加游戏」，搜索已安装游戏或手动输入 AppID。汉化版放在其他位置时，选择它的实际运行目录。
+2. 点击「识别汉化入口」，核对候选程序的路径、得分和命中规则，再确认使用。零分代表普通可执行程序。勾选 Locale Emulator 后，管理器会把所选程序作为参数交给自动发现或手动指定的 `LEProc.exe`。
+3. 保存档案。「测试已保存的档案」通过 Runner 测试启动。需要 Steam 统计时，请复制生成的启动选项并从 Steam 开始游戏。也可显式选择「保存并应用到 Steam」，退出 Steam 并确认目标账号后再写入。
+4. 打开「游玩记录」查看正在运行的进程、年度或月度热力图、游戏筛选和会话明细。点击日期筛选，再次点击即可查看整段时间。「最小化到托盘」会保留管理器，双击图标恢复窗口，右键可打开记录、日志目录或退出。
+
+「识别规则与目录」将权重、排除模式、忽略目录、额外游戏目录及模拟器路径保存在 `entry-rules.json`。模式对不含扩展名的文件名进行大小写无关匹配，支持 `*` 和 `?`。同时命中多条规则时取最高分，例如 `90 *chs*` 优先于 `50 *loader*`。扫描跳过重解析点，最终入口由玩家确认。
+
+Runner 将会话分别写入 `%LOCALAPPDATA%\SteamWrapper\sessions\` 中的 JSON 文件。进程状态变化时及游玩期间每四秒会刷新临时文件并替换可见记录。异常退出后的统计止于最后一次成功写入。管理器按本地午夜切分时长，并处理夏令时变化。需要把历史记录带走时，在启动 Steam 和管理器的环境中将 `STEAMWRAPPER_HISTORY_DIR` 指向同一绝对目录。v2 档案和稳定 Runner 仍使用既有位置。
+
+**从 v1 升级。** 如果 Steam 原本调用游戏目录中的旧包装器，先备份旧程序，再将便携包根目录的 `SteamWrapper.exe` 放到旧路径，保留原文件名和旁边的 `wrapper.config.json`。原有位置参数、环境变量、相对于包装器的工作目录和 Windows 完整退出码继续生效。`WaitForChildProcessTree` 控制是否等待后代。独立包装器首次运行会生成 v1 配置和中文指南。v2 的 Steam 启动选项仍为 `"<稳定 Runner 路径>" --appid "<appid>" -- %command%`。
+
+| 候选入口与命中原因 | 全年热力图与运行状态 |
+| --- | --- |
+| ![汉化入口识别](docs/screenshots/entry-detection.png) | ![年度游玩记录](docs/screenshots/play-history.png) |
+| ![识别规则与目录](docs/screenshots/scan-rules.png) | ![月度游玩记录](docs/screenshots/play-month.png) |
+
 ## 文档
 
 [Astro Starlight 文档站](https://yangyus8.top/SteamWrapper/)是主要的使用与开发文档入口，提供完整[简体中文](https://yangyus8.top/SteamWrapper/zh-cn/)。
@@ -40,6 +60,7 @@ Manager 首次启动跟随已支持的系统界面语言，不支持时回退英
 pwsh -NoProfile -File scripts/windows/Invoke-WinUI.ps1 -Action Test
 pwsh -NoProfile -File scripts/windows/Test-WinUIContracts.ps1
 pwsh -NoProfile -File scripts/windows/Invoke-WinUI.ps1 -Action Publish
+pwsh -NoProfile -File scripts/windows/New-WinUIRelease.ps1 -Tag v0.2.10-preview.1 -Commit (git rev-parse HEAD)
 pwsh -NoProfile -File scripts/windows/Invoke-WinUI.ps1 -Action Sandbox
 ```
 

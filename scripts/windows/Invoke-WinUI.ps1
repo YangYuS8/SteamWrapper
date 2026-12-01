@@ -70,6 +70,7 @@ try {
         $publishArguments += "-p:SteamWrapperReleaseTag=$env:STEAMWRAPPER_RELEASE_TAG"
     }
     Invoke-Checked dotnet $publishArguments
+    Copy-Item -LiteralPath $runnerPath -Destination (Join-Path $candidate "SteamWrapper.exe")
     # One independent NativeAOT executable is both the stable Manager launcher
     # and the on-demand installation/repair helper. It never launches games.
     Invoke-Checked dotnet @('restore', $deploymentHost, '--locked-mode', '-r', 'win-x64')

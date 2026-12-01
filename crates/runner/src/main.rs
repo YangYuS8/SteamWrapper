@@ -1,5 +1,8 @@
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
+#[cfg(windows)]
+mod desktop;
+mod history;
 mod platform;
 
 use anyhow::Context;
@@ -50,7 +53,15 @@ impl RuntimeLog {
 }
 
 fn main() -> ExitCode {
-    let args = Args::parse();
+    #[cfg(windows)]
+    if let Some(code) = desktop::dispatch() {
+        std::process::exit(code);
+    }
+    let args = Args::try_parse().unwrap_or_else(|error| {
+        #[cfg(windows)]
+        desktop::attach_diagnostic_console(error.use_stderr());
+        error.exit();
+    });
     let mut log = RuntimeLog::open(&args.appid);
 
     match run(args, &mut log) {
@@ -79,8 +90,22 @@ fn run(args: Args, log: &mut RuntimeLog) -> anyhow::Result<u8> {
         log.line(format!("Original Steam command: {:?}", args.steam_command));
     }
 
-    let exit_code = platform::launch_profile(profile)
-        .with_context(|| format!("failed to launch profile {profile_key}"))?;
+    let session = history::History::start(
+        &history::directory(),
+        &args.appid,
+        profile_key,
+        &profile.name,
+        profile.resolve_target(),
+    )
+    .map_err(|e| log.line(format!("History unavailable: {e}")))
+    .ok();
+    let outcome = platform::launch_observed(profile, session.as_ref().map(|s| &s.events));
+    if let Some(session) = session {
+        if let Err(e) = session.finish() {
+            log.line(format!("History unavailable: {e}"));
+        }
+    }
+    let exit_code = outcome.with_context(|| format!("failed to launch profile {profile_key}"))?;
     log.line(format!("Profile exited with code: {exit_code}"));
     Ok(exit_code)
 }

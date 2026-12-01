@@ -130,7 +130,10 @@ public sealed class SteamScanner(Func<string, string?>? environment = null)
             try
             {
                 using var key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam", writable: false);
-                if (key?.GetValue("SteamPath") is string location && Directory.Exists(location)) return location;
+                if (key?.GetValue("SteamPath") is string location && Directory.Exists(Path.Combine(location, "steamapps"))) return location;
+                using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32);
+                using var installed = machine.OpenSubKey(@"SOFTWARE\Valve\Steam");
+                if (installed?.GetValue("InstallPath") is string path && Directory.Exists(Path.Combine(path, "steamapps"))) return path;
             }
             catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { }
         }

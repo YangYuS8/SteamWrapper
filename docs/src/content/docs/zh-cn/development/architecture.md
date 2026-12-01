@@ -177,3 +177,11 @@ Steam 设置写入仅限上述经过确认的启动项操作。SteamWrapper 不�
 WinUI/C# Application 与 Rust Runner 是唯一当前产品路径。Dioxus 和 Tauri/React 属于历史实现；Node/pnpm 用于开发资源和静态文档，不是桌面运行时。
 
 验收记录保留准确的产物与环境范围。现有 Steam 用户 SID 下的普通权限证据，不代表全新标准账户的主登录、其他用户桌面、双用户会话或多显示器已经验收。Linux Runner CI 不证明 Linux GUI、Steam Deck 支持或 Proton 集成。详见[测试](/SteamWrapper/zh-cn/development/testing/)和[路线图](/SteamWrapper/zh-cn/project/roadmap/)。
+
+## 本地启动入口与游玩记录
+
+C# Application 服务枚举本地可执行程序，应用可编辑的文件名规则，返回候选得分和命中模式。WinUI 负责人工确认、档案编辑，以及调用已验证 Runner 的测试启动。确认入口后先更新编辑器，保存与写入 Steam 继续沿用既有流程。
+
+Rust Runner 观察现有平台等待流程。Windows Job Object 的完成端口提供进程成员变化事件；独立的写入线程刷盘临时 JSON 文件，再替换该次启动的记录。历史记录写入失败时游戏仍可启动。管理器读取完整快照，超过 16 秒没有心跳时将其视为已停止。记录包含本地路径、时间和观测到的 PID。托盘图标属于打开的管理器进程，退出管理器即结束监控。
+
+便携包根目录程序会把 GUI 启动交给同目录的管理器。单独放在 v1 JSON 配置旁边时，程序接受旧版位置参数。稳定路径 `bin/SteamWrapperRunner.exe` 始终使用 v2 无界面约定。WinUI 随包附带所需运行时，Rust 启动器可以独立运行。

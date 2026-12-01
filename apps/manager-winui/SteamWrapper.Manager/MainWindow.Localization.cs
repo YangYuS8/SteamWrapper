@@ -32,6 +32,11 @@ public sealed partial class MainWindow
         applyingLanguage = true;
         try
         {
+            HistoryButton.Content = localizer["PlayHistory"];
+            RulesButton.Content = localizer["ScanRules"];
+            DetectButton.Content = localizer["DetectEntries"];
+            TestGameButton.Content = localizer["TestGame"];
+            TrayButton.Content = localizer["HideToTray"];
             Root.Language = localizer.Language;
             Title = "SteamWrapper";
             LanguageInput.Header = localizer["Language"];

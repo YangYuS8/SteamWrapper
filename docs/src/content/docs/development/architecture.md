@@ -197,3 +197,11 @@ Steam setting writes are limited to the confirmed Launch Options operations abov
 WinUI/C# Application and Rust Runner are the sole current product path. Dioxus and Tauri/React are historical implementations. Node/pnpm serve development assets and static documentation, not desktop runtime.
 
 Acceptance records retain their exact package and environment scope. Ordinary-permission evidence in the existing Steam user's SID does not establish a fresh primary standard-account sign-in, separate-user desktop, two-user session or multi-monitor acceptance. Linux Runner CI does not establish a Linux GUI, Steam Deck support, or Proton integration. See [Testing](/SteamWrapper/development/testing/) and the [roadmap](/SteamWrapper/project/roadmap/).
+
+## Local launcher discovery and play history
+
+The C# Application service enumerates local executable candidates, applies editable filename rules and returns scores and the matching patterns. WinUI owns confirmation, profile editing, and a test action that invokes the verified Runner. Confirming a candidate updates the editor. The normal Save and Steam apply operations retain their existing boundaries.
+
+The Rust Runner observes the same platform wait it already uses. On Windows a Job Object completion port supplies process membership events. A separate session writer flushes a temporary JSON file, then replaces one file per launch. A local history write failure does not prevent the game from starting. Manager reads complete snapshots and treats a heartbeat older than 16 seconds as inactive. History contains local paths, timestamps and observed PIDs. The optional tray icon belongs to the open Manager process and exits with it.
+
+The portable root executable routes a GUI launch to its sibling Manager. A standalone copy beside v1 JSON instead accepts the legacy positional invocation. The stable `bin/SteamWrapperRunner.exe` always uses the v2 headless contract. The WinUI payload bundles its runtime dependencies while the Rust launcher remains independently usable.

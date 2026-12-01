@@ -740,6 +740,35 @@
       "licenses": [
         "cargo/winnow/1.0.3/LICENSE-MIT"
       ]
+    },
+    {
+      "ecosystem": "cargo",
+      "id": "itoa",
+      "version": "1.0.19",
+      "declaredLicense": "MIT OR Apache-2.0",
+      "licenses": [
+        "cargo/itoa/1.0.19/LICENSE-APACHE",
+        "cargo/itoa/1.0.19/LICENSE-MIT"
+      ]
+    },
+    {
+      "ecosystem": "cargo",
+      "id": "serde_json",
+      "version": "1.0.154",
+      "declaredLicense": "MIT OR Apache-2.0",
+      "licenses": [
+        "cargo/serde_json/1.0.154/LICENSE-APACHE",
+        "cargo/serde_json/1.0.154/LICENSE-MIT"
+      ]
+    },
+    {
+      "ecosystem": "cargo",
+      "id": "zmij",
+      "version": "1.0.23",
+      "declaredLicense": "MIT",
+      "licenses": [
+        "cargo/zmij/1.0.23/LICENSE-MIT"
+      ]
     }
   ],
   "files": [
@@ -1558,6 +1587,36 @@
       "bytes": 1023,
       "sha256": "cb5aedb296c5246d1f22e9099f925a65146f9f0d6b4eebba97fd27a6cdbbab2d",
       "origin": "crates.io package winnow 1.0.3; LICENSE-MIT"
+    },
+    {
+      "path": "cargo/itoa/1.0.19/LICENSE-APACHE",
+      "bytes": 9723,
+      "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+      "origin": "crates.io package itoa 1.0.19; LICENSE-APACHE"
+    },
+    {
+      "path": "cargo/itoa/1.0.19/LICENSE-MIT",
+      "bytes": 1023,
+      "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+      "origin": "crates.io package itoa 1.0.19; LICENSE-MIT"
+    },
+    {
+      "path": "cargo/serde_json/1.0.154/LICENSE-APACHE",
+      "bytes": 9723,
+      "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+      "origin": "crates.io package serde_json 1.0.154; LICENSE-APACHE"
+    },
+    {
+      "path": "cargo/serde_json/1.0.154/LICENSE-MIT",
+      "bytes": 1023,
+      "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+      "origin": "crates.io package serde_json 1.0.154; LICENSE-MIT"
+    },
+    {
+      "path": "cargo/zmij/1.0.23/LICENSE-MIT",
+      "bytes": 1023,
+      "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+      "origin": "crates.io package zmij 1.0.23; LICENSE-MIT"
     }
   ],
   "notes": [

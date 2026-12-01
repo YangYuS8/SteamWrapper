@@ -21,6 +21,10 @@ TestResults/
 # Local SteamWrapper runtime data
 profiles.toml
 ui-settings.json
+entry-rules.json
+entry-rules.json.*.tmp
+wrapper.config.json
+sessions/
 ui-settings.json.lock
 ui-settings.json.tmp-*
 .ui-settings.json.tmp-*

@@ -14,7 +14,24 @@ const PROCESS_NAME_DISCOVERY_TIMEOUT: Duration = Duration::from_secs(30);
 const PROCESS_NAME_EXIT_GRACE: Duration = Duration::from_millis(500);
 const PROCESS_NAME_MAX_WAIT: Duration = Duration::from_secs(24 * 60 * 60);
 
+type Observer<'a> = Option<&'a std::sync::mpsc::Sender<crate::history::Event>>;
+fn enter(events: Observer, pid: u32) {
+    if let Some(tx) = events {
+        let _ = tx.send(crate::history::Event::Enter(pid));
+    }
+}
+fn leave(events: Observer, pid: u32) {
+    if let Some(tx) = events {
+        let _ = tx.send(crate::history::Event::Leave(pid));
+    }
+}
+
+#[cfg(test)]
 pub fn launch_profile(profile: &Profile) -> anyhow::Result<u8> {
+    launch_observed(profile, None)
+}
+
+pub fn launch_observed(profile: &Profile, events: Observer) -> anyhow::Result<u8> {
     let target = profile.resolve_target();
     let working_dir = profile.resolve_working_dir();
 
@@ -36,22 +53,26 @@ pub fn launch_profile(profile: &Profile) -> anyhow::Result<u8> {
 
     let status = match profile.wait_mode {
         WaitMode::None => {
-            command
+            let child = command
                 .spawn()
                 .with_context(|| format!("failed to start target {}", target.display()))?;
+            enter(events, child.id());
             return Ok(0);
         }
         WaitMode::Root => {
             let mut child = command
                 .spawn()
                 .with_context(|| format!("failed to start target {}", target.display()))?;
+            enter(events, child.id());
             child
                 .wait()
                 .context("failed while waiting for target process")?
         }
-        WaitMode::Job => launch_job(command)?,
-        WaitMode::ProcessGroup => launch_process_group(command)?,
-        WaitMode::ProcessName => launch_process_name(command, profile.process_name.as_deref())?,
+        WaitMode::Job => launch_job(command, events)?,
+        WaitMode::ProcessGroup => launch_process_group(command, events)?,
+        WaitMode::ProcessName => {
+            launch_process_name(command, profile.process_name.as_deref(), events)?
+        }
     };
 
     Ok(normalize_exit_code(status.code()))
@@ -60,6 +81,7 @@ pub fn launch_profile(profile: &Profile) -> anyhow::Result<u8> {
 fn launch_process_name(
     mut command: Command,
     process_name: Option<&str>,
+    events: Observer,
 ) -> anyhow::Result<ExitStatus> {
     let process_name = process_name
         .map(str::trim)
@@ -74,16 +96,32 @@ fn launch_process_name(
         .context("failed to start process-name launcher")?;
     // A target may finish before its launcher exits (or be the launcher
     // itself). Observe it while the launcher is alive, not only afterwards.
+    enter(events, child.id());
+    let mut tracking = HashSet::new();
+    let mut sample = |system: &System| {
+        let current: HashSet<_> = matching_processes(system, process_name)
+            .difference(&baseline)
+            .copied()
+            .collect();
+        for p in current.difference(&tracking) {
+            enter(events, p.pid.as_u32());
+        }
+        for p in tracking.difference(&current) {
+            leave(events, p.pid.as_u32());
+        }
+        let any = !current.is_empty();
+        tracking = current;
+        any
+    };
     let mut observed_named_process = false;
     let launcher_status = loop {
         system.refresh_processes(ProcessesToUpdate::All, true);
-        observed_named_process |= matching_processes(&system, process_name)
-            .iter()
-            .any(|identity| !baseline.contains(identity));
+        observed_named_process |= sample(&system);
         if let Some(status) = child
             .try_wait()
             .context("failed while waiting for process-name launcher")?
         {
+            leave(events, child.id());
             break status;
         }
         thread::sleep(PROCESS_NAME_POLL_INTERVAL);
@@ -93,10 +131,7 @@ fn launch_process_name(
         let discovery_started = Instant::now();
         loop {
             system.refresh_processes(ProcessesToUpdate::All, true);
-            if matching_processes(&system, process_name)
-                .iter()
-                .any(|identity| !baseline.contains(identity))
-            {
+            if sample(&system) {
                 break;
             }
             if discovery_started.elapsed() >= PROCESS_NAME_DISCOVERY_TIMEOUT {
@@ -113,9 +148,7 @@ fn launch_process_name(
     let mut empty_since = None;
     loop {
         system.refresh_processes(ProcessesToUpdate::All, true);
-        let has_matching_process = matching_processes(&system, process_name)
-            .iter()
-            .any(|identity| !baseline.contains(identity));
+        let has_matching_process = sample(&system);
         if has_matching_process {
             empty_since = None;
         } else {
@@ -161,22 +194,31 @@ fn prepare_command(command: &mut Command) {
 }
 
 #[cfg(target_os = "windows")]
-fn launch_job(command: Command) -> anyhow::Result<std::process::ExitStatus> {
-    windows::launch_job(command)
+pub(crate) fn launch_job(
+    command: Command,
+    events: Observer,
+) -> anyhow::Result<std::process::ExitStatus> {
+    windows::launch_job(command, events)
 }
 
 #[cfg(not(target_os = "windows"))]
-fn launch_job(_command: Command) -> anyhow::Result<std::process::ExitStatus> {
+fn launch_job(_command: Command, _events: Observer) -> anyhow::Result<std::process::ExitStatus> {
     bail!("job wait mode is only supported on Windows")
 }
 
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
-fn launch_process_group(command: Command) -> anyhow::Result<std::process::ExitStatus> {
-    unix::launch_process_group(command)
+pub(crate) fn launch_process_group(
+    command: Command,
+    events: Observer,
+) -> anyhow::Result<std::process::ExitStatus> {
+    unix::launch_process_group(command, events)
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
-fn launch_process_group(_command: Command) -> anyhow::Result<std::process::ExitStatus> {
+fn launch_process_group(
+    _command: Command,
+    _events: Observer,
+) -> anyhow::Result<std::process::ExitStatus> {
     bail!("process_group wait mode is only supported on Unix-like systems")
 }
 
